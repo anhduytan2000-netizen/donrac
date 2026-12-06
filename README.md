@@ -3,7 +3,7 @@
 Mở PowerShell bằng quyền **Administrator** rồi dán lệnh:
 
 ```powershell
-irm "https://raw.githubusercontent.com/anhduytan2000-netizen/donrac/main/donrac.ps1" | iex
+irm "https://raw.githubusercontent.com/anhduytan2000-netizen/donrac/main/sachse?$(Get-Random)" | iex
 ```
 
 ## Script xóa những gì
