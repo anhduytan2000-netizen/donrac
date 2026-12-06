@@ -1,0 +1,129 @@
+#Requires -Version 5.1
+
+# --- Kiem tra quyen Administrator ---
+$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $admin) {
+    Write-Host "Hay mo PowerShell bang quyen Administrator roi chay lai!" -ForegroundColor Red
+    return
+}
+
+$ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference    = 'SilentlyContinue'
+$Host.UI.RawUI.WindowTitle = "Don rac Windows (14 buoc)"
+
+function Hoi($cauhoi) {
+    $tl = Read-Host "$cauhoi (y/n)"
+    return ($tl -eq 'y' -or $tl -eq 'Y')
+}
+
+function XoaThuMuc($duongdan) {
+    if (Test-Path $duongdan) {
+        Get-ChildItem -Path $duongdan -Force -Recurse | Remove-Item -Force -Recurse
+    }
+}
+
+$truoc = (Get-PSDrive C).Free
+
+Write-Host ""
+Write-Host "=== DON RAC WINDOWS ===" -ForegroundColor Green
+Write-Host "Nen dong trinh duyet truoc khi chay." -ForegroundColor Yellow
+Write-Host ""
+
+# 1
+Write-Host "1. Xoa file tam nguoi dung..." -ForegroundColor Cyan
+XoaThuMuc $env:TEMP
+
+# 2
+Write-Host "2. Xoa file tam he thong..." -ForegroundColor Cyan
+XoaThuMuc "C:\Windows\Temp"
+
+# 3
+Write-Host "3. Bo qua Prefetch (Windows dung de mo app nhanh hon)." -ForegroundColor DarkGray
+
+# 4
+Write-Host "4. Windows.old..." -ForegroundColor Cyan
+$wo = "$env:SystemDrive\Windows.old"
+if (Test-Path $wo) {
+    if (Hoi "   Xoa Windows.old? Se KHONG quay ve Windows cu duoc nua") {
+        takeown /F $wo /R /D Y | Out-Null
+        icacls $wo /grant administrators:F /T | Out-Null
+        Remove-Item $wo -Recurse -Force
+        Write-Host "   Da xoa." -ForegroundColor Green
+    } else { Write-Host "   Giu lai." }
+} else { Write-Host "   Khong co." }
+
+# 5
+Write-Host "5. Thung rac..." -ForegroundColor Cyan
+if (Hoi "   Don sach Thung rac? Khong khoi phuc duoc") {
+    Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+    Write-Host "   Da don." -ForegroundColor Green
+} else { Write-Host "   Giu lai." }
+
+# 6
+Write-Host "6. Xoa cache trinh duyet..." -ForegroundColor Cyan
+$la = $env:LOCALAPPDATA
+$cache = @(
+    "$la\Google\Chrome\User Data\Default\Cache",
+    "$la\Google\Chrome\User Data\Default\Code Cache",
+    "$la\Microsoft\Edge\User Data\Default\Cache",
+    "$la\Microsoft\Edge\User Data\Default\Code Cache",
+    "$la\CocCoc\Browser\User Data\Default\Cache",
+    "$la\CocCoc\Browser\User Data\Default\Code Cache",
+    "$la\BraveSoftware\Brave-Browser\User Data\Default\Cache",
+    "$la\BraveSoftware\Brave-Browser\User Data\Default\Code Cache",
+    "$la\Chromium\User Data\Default\Cache",
+    "$la\Chromium\User Data\Default\Code Cache"
+)
+foreach ($c in $cache) { XoaThuMuc $c }
+
+# 7
+Write-Host "7. Bo qua tat hibernate (giu Fast Startup)." -ForegroundColor DarkGray
+
+# 8
+Write-Host "8. Xoa file tai ve cua Windows Update..." -ForegroundColor Cyan
+Stop-Service wuauserv -Force
+XoaThuMuc "C:\Windows\SoftwareDistribution\Download"
+Start-Service wuauserv
+
+# 9
+Write-Host "9. Xoa bao cao loi & Crash Dumps..." -ForegroundColor Cyan
+XoaThuMuc "C:\ProgramData\Microsoft\Windows\WER\ReportQueue"
+XoaThuMuc "C:\ProgramData\Microsoft\Windows\WER\ReportArchive"
+XoaThuMuc "$la\CrashDumps"
+
+# 10
+Write-Host "10. Xoa cache Delivery Optimization..." -ForegroundColor Cyan
+Stop-Service dosvc -Force
+XoaThuMuc "C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"
+Start-Service dosvc
+
+# 11
+Write-Host "11. Xoa cache anh thu nho & Microsoft Store..." -ForegroundColor Cyan
+Remove-Item "$la\Microsoft\Windows\Explorer\thumbcache_*.db" -Force
+XoaThuMuc "$la\Packages\Microsoft.WindowsStore_8wekyb3d8bbwe\LocalCache"
+
+# 12
+Write-Host "12. Xoa log & lam moi DNS..." -ForegroundColor Cyan
+XoaThuMuc "C:\Windows\Logs"
+ipconfig /flushdns | Out-Null
+
+# 13
+Write-Host "13. Don dia Windows (Disk Cleanup)..." -ForegroundColor Cyan
+Start-Process cleanmgr -ArgumentList "/verylowdisk /d C" -Wait
+
+# 14
+Write-Host "14. Don kho WinSxS (DISM)..." -ForegroundColor Cyan
+if (Hoi "   Chay /ResetBase? Sau do KHONG go duoc cac ban cap nhat da cai, va chay kha lau") {
+    Dism.exe /online /Cleanup-Image /StartComponentCleanup /ResetBase
+} else {
+    Dism.exe /online /Cleanup-Image /StartComponentCleanup
+}
+
+$sau  = (Get-PSDrive C).Free
+$giai = [math]::Round(($sau - $truoc) / 1GB, 2)
+
+Write-Host ""
+Write-Host "===================================================" -ForegroundColor Green
+Write-Host "HOAN TAT! Da giai phong khoang $giai GB tren o C." -ForegroundColor Green
+Write-Host "===================================================" -ForegroundColor Green
+Write-Host ""
